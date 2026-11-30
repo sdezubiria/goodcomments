@@ -22,6 +22,8 @@ Tools: `list_projects`, `list_comments`, `get_comment` (returns attached screens
 Owner-only (use only when the owner asks you to): `mark_done`, `reopen`, `delete_comment`, `clean_pile`, `restore_comments`, `delete_project`.
 
 ```bash
+claude mcp add goodcomments -s user -- gc mcp
+# from a clone without `npm link`:
 claude mcp add goodcomments -s user -- node /path/to/GoodComments/bin/gc.js mcp
 ```
 
