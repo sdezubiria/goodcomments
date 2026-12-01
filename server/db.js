@@ -64,6 +64,7 @@ await db.exec(`
 const cols = async (t) => (await db.all(`pragma table_info(${t})`)).map((c) => c.name);
 const addCol = async (t, def) => { if (!(await cols(t)).includes(def.split(' ')[0])) await db.exec(`alter table ${t} add column ${def}`); };
 await addCol('comments', 'archived_at text');
+await addCol('comments', 'deleted_at text');   // deleted: hidden everywhere, back with undo, gone for good after DELETED_DAYS
 // some older databases keyed settings by board: back to one row per key
 if ((await cols('settings')).includes('workspace_id')) {
   await db.exec(`
@@ -93,7 +94,7 @@ export async function listProjects() {
       sum(c.status = 'open')  as open,
       sum(c.status = 'fixed') as fixed,
       sum(c.status = 'done')  as done
-    from projects p left join comments c on c.project_id = p.id and c.archived_at is null
+    from projects p left join comments c on c.project_id = p.id and c.archived_at is null and c.deleted_at is null
     group by p.id order by p.name collate nocase
   `);
   return rows.map((p) => ({ ...p, open: p.open || 0, fixed: p.fixed || 0, done: p.done || 0 }));
@@ -173,7 +174,7 @@ const withAttachments = (c) => c && {
 };
 
 export async function listComments({ project, status, q, limit = 500, archived } = {}) {
-  const where = ['1 = 1'];
+  const where = ['c.deleted_at is null'];
   const args = [];
   // archived (cleaned off the pile) comments are hidden unless asked for
   if (archived === 'only') where.push('c.archived_at is not null');
@@ -196,7 +197,7 @@ export async function listComments({ project, status, q, limit = 500, archived }
 }
 
 export async function getComment(id) {
-  const c = withAttachments(await db.get(`${SELECT} where c.id = ?`, [Number(id)]));
+  const c = withAttachments(await db.get(`${SELECT} where c.id = ? and c.deleted_at is null`, [Number(id)]));
   if (!c) throw new HttpError(404, `comment #${id} not found`);
   c.events = await db.all('select at, actor, type, note from events where comment_id = ? order by id', [c.id]);
   return c;
@@ -277,9 +278,67 @@ export async function addNote(id, { note, actor }) {
   return getComment(c.id);
 }
 
-export async function deleteComment(id) {
+/** Delete: the comment leaves every list but stays restorable (undo) for DELETED_DAYS, then purgeDeleted removes it. */
+export const DELETED_DAYS = 30;
+export async function deleteComment(id, actor) {
   const c = await getComment(id);
-  await db.run('delete from comments where id = ?', [c.id]);
+  const t = now();
+  await db.run('update comments set deleted_at = ?, updated_at = ? where id = ?', [t, t, c.id]);
+  await logEvent(c.id, 'deleted', actor, null);
+}
+
+/** Bring deleted comments back. → the ids that came back. */
+export async function restoreDeleted({ ids, actor }) {
+  const list = (ids || []).map(Number).filter(Boolean);
+  if (!list.length) return [];
+  const rows = await db.all(`select id from comments where deleted_at is not null and id in (${list.map(() => '?').join(',')})`, list);
+  for (const { id } of rows) {
+    await db.run('update comments set deleted_at = null, updated_at = ? where id = ?', [now(), id]);
+    await logEvent(id, 'undeleted', actor, null);
+  }
+  return rows.map((r) => r.id);
+}
+
+/** Remove comments deleted more than DELETED_DAYS ago (with their history and attachments). → how many. */
+export async function purgeDeleted() {
+  const before = new Date(Date.now() - DELETED_DAYS * 86400000).toISOString();
+  const r = await db.run('delete from comments where deleted_at is not null and deleted_at < ?', [before]);
+  return r.changes || 0;
+}
+
+// ---------- several comments at once (the board's multi-select) ----------
+/**
+ * Spell out a bulk request: { ids, action, status, note, project, letGo } or { items: [{ id, … }] }.
+ * Each item takes the request's own fields unless it has its own (undo sends a note per comment).
+ * action: 'status' (status, note, letGo: fixed and then done), 'move' (project) or 'delete'.
+ */
+export function bulkItems(body = {}) {
+  const { items, ids, ...shared } = body;
+  const list = Array.isArray(items) ? items : Array.isArray(ids) ? ids.map((id) => ({ id })) : null;
+  if (!list?.length) throw new HttpError(400, 'send ids (or items) to change');
+  if (list.length > 1000) throw new HttpError(400, 'at most 1000 comments at once');
+  const out = list.map((x) => ({ ...shared, ...x }));
+  for (const x of out) if (!['status', 'move', 'delete'].includes(x.action)) throw new HttpError(400, 'action must be status, move or delete');
+  return out;
+}
+
+/** One change on one comment on this side. → the comment after it (null when deleted). */
+export async function bulkOne(x, actor) {
+  if (x.action === 'delete') { await deleteComment(x.id, actor); return null; }
+  if (x.action === 'move') return updateComment(x.id, { project: x.project ?? null, actor });
+  let c = await setStatus(x.id, { status: x.status, note: x.note, actor });
+  if (x.letGo && x.status === 'fixed') c = await setStatus(c.id, { status: 'done', actor });
+  return c;
+}
+
+/** Run each item; one that can't change is skipped with the reason, the rest go on. */
+export async function bulk(items, actor) {
+  const done = [];
+  const skipped = [];
+  for (const x of items) {
+    try { await bulkOne(x, actor); done.push({ id: Number(x.id) }); } catch (e) { skipped.push({ id: Number(x.id), why: e.message }); }
+  }
+  return { done, skipped };
 }
 
 // ---------- cleaning the pile ----------
@@ -288,14 +347,14 @@ export async function deleteComment(id) {
 export async function cleanPile({ project, ids, olderThan, actor } = {}) {
   let rows;
   if (olderThan) {
-    rows = await db.all(`select id from comments where status = 'done' and archived_at is null and done_at < ?`, [olderThan]);
+    rows = await db.all(`select id from comments where status = 'done' and archived_at is null and deleted_at is null and done_at < ?`, [olderThan]);
   } else if (Array.isArray(ids) && ids.length) {
     const list = ids.map(Number).filter(Boolean);
-    rows = await db.all(`select id from comments where status = 'done' and archived_at is null and id in (${list.map(() => '?').join(',')})`, list);
+    rows = await db.all(`select id from comments where status = 'done' and archived_at is null and deleted_at is null and id in (${list.map(() => '?').join(',')})`, list);
   } else if (project) {
-    rows = await db.all(`select id from comments where status = 'done' and archived_at is null and project_id = ?`, [await projectIdFrom(project)]);
+    rows = await db.all(`select id from comments where status = 'done' and archived_at is null and deleted_at is null and project_id = ?`, [await projectIdFrom(project)]);
   } else {
-    rows = await db.all(`select id from comments where status = 'done' and archived_at is null`);
+    rows = await db.all(`select id from comments where status = 'done' and archived_at is null and deleted_at is null`);
   }
   const t = now();
   for (const { id } of rows) {

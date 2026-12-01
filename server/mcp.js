@@ -181,7 +181,7 @@ const tools = [
   },
   {
     name: 'delete_comment',
-    description: `Permanently delete a comment and its attachments. Cannot be undone; prefer clean_pile for done comments. ${OWNER}`,
+    description: `Delete a comment. The owner can bring it back from the board (⌘Z) for 30 days; after that it is removed with its attachments. Prefer clean_pile for done comments. ${OWNER}`,
     inputSchema: { type: 'object', properties: { id: ID }, required: ['id'] },
     run: async ({ id }) => { await api('DELETE', `/api/comments/${id}`); return `Deleted #${id}`; },
   },

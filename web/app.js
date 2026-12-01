@@ -33,6 +33,10 @@ const state = {
   local: false,          // a server on this Mac: files can open in the editor, agents can run
   claude: false,        // Claude Code is installed
   runs: {},              // comment id → agent run { state, started, log }
+  sel: new Set(),        // cards picked for a change to several at once
+  selMode: false,        // the Select button is on (clicking a card picks it)
+  selAnchor: null,       // the last card picked, where a ⇧-click range starts
+  bulk: null,            // the bar's open form: 'move' | 'fix' | 'reopen' | 'delete'
 };
 document.documentElement.dataset.skin = 'trunk';   // the one look: monkeys on a trunk
 
@@ -62,6 +66,7 @@ async function load() {
   ]);
   state.projects = projects;
   state.comments = comments;
+  for (const id of state.sel) if (!comments.some((c) => c.id === id)) state.sel.delete(id);
   if (state.local) state.runs = await api('GET', '/api/agent-runs').catch(() => state.runs);
   for (const id of state.expanded) await loadDetail(id);
   render();
@@ -177,6 +182,7 @@ const icons = {
   copy: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5.5" y="5.5" width="8" height="8" rx="2"/><path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/></svg>',
   open: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v4M13 3L7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></svg>',
   spark: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M8 1.8l1.5 4.1 4.2 1.6-4.2 1.6L8 13.2 6.5 9.1 2.3 7.5l4.2-1.6z"/></svg>',
+  tick: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.4l2.6 2.6L12 5.4"/></svg>',
   trash: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.2a1 1 0 0 0 1 .8h3.8a1 1 0 0 0 1-.8l.6-8.2"/></svg>',
 };
 
@@ -221,6 +227,7 @@ function render() {
 
   renderProjects();
   renderBoard();
+  renderBar();
   state.moved = null;
   for (const c of state.comments) state.seen.add(c.id);
   $('.rope').style.setProperty('--rope-h', $('#items').scrollHeight + 60 + 'px');
@@ -399,7 +406,8 @@ function renderItem(c, i) {
       <input placeholder="${asking === 'fix' ? 'What did you change?' : 'What’s still wrong?'}">
       <button type="button" class="act icon ask-clip" data-ask-shot title="Take a screenshot and draw on it">${camera}</button>
       <label class="act icon ask-clip" title="Attach screenshots (or paste ⌘V / drop them here)"><input type="file" multiple hidden data-ask-file>${paperclip}</label>
-      <button class="act ${asking === 'fix' ? 'fixit' : 'reopen'}">${asking === 'fix' ? 'Fixed' : 'Send it back'}</button>
+      <button class="act ${asking === 'fix' ? 'fixit' : 'reopen'}">${asking === 'fix' ? 'Fixed' : 'Send it back'}</button>${asking === 'fix' ? `
+      <button class="act approve" data-let-go title="Mark it fixed and let it go in one step (note optional)">${icons.check}Fixed &amp; let go</button>` : ''}
       <button type="button" class="act icon" data-act="cancel-ask" title="Cancel">✕</button>
       <div class="ask-files${state.askFiles.length ? ' has' : ''}">${state.askFiles.map((f, k) => `<span class="file" data-ask-edit="${k}" title="Click to draw on it" style="${f.url ? `background-image:url(${f.url})` : ''}">${f.url ? '' : extOf(f.name)}<button type="button" data-ask-rm="${k}" title="Remove">✕</button></span>`).join('')}
         <span class="ask-hint">${state.askFiles.length ? '' : 'Paste or drop screenshots here'}</span></div>
@@ -415,9 +423,10 @@ function renderItem(c, i) {
 
   const editingThis = state.edit?.id === c.id;
   const sig = hash(JSON.stringify([c, expanded, asking, run, project?.path, state.local, state.claude, d?.events?.length ?? -1, asking ? state.askFiles.map((f) => f.name + f.size) : 0,
-    editingThis ? [state.edit.files.map((f) => f.name + f.size), [...state.edit.remove], [...state.edit.replace.keys()], state.edit.draft.project] : 0]));
+    editingThis ? [state.edit.files.map((f) => f.name + f.size), [...state.edit.remove], [...state.edit.replace.keys()], state.edit.draft.project] : 0, state.sel.has(c.id), picking()]));
+  const picked = state.sel.has(c.id);
   return `
-    <li data-sig="${sig}" class="item status-${c.status}${expanded ? ' expanded' : ''}${editingThis ? ' editing' : ''}${state.seen.has(c.id) ? '' : ' fresh'}${state.moved?.id === c.id ? ` arrived-${c.status}` : ''}" data-id="${c.id}" style="--i:${Math.min(i, 12)};--pc:${esc(c.project_color || 'var(--ink-3)')};--tw:0deg">
+    <li data-sig="${sig}" class="item status-${c.status}${picked ? ' picked' : ''}${expanded ? ' expanded' : ''}${editingThis ? ' editing' : ''}${state.seen.has(c.id) ? '' : ' fresh'}${state.moved?.id === c.id ? ` arrived-${c.status}` : ''}" data-id="${c.id}" style="--i:${Math.min(i, 12)};--pc:${esc(c.project_color || 'var(--ink-3)')};--tw:0deg">
       <span class="pin" aria-hidden="true"></span>
       <span class="peg" aria-hidden="true"><i></i><i></i>
       <svg class="monkey" viewBox="0 0 64 54" role="img" aria-label="Monkey">
@@ -436,6 +445,7 @@ function renderItem(c, i) {
         </g>
       </svg></span>
       <article class="sheet">
+        <button type="button" class="pick" data-pick aria-pressed="${picked}" title="${picked ? 'Unselect' : 'Select (⌘-click)'}">${icons.tick}</button>
         <div class="meta">
           <span class="proj">${esc(c.project_name || 'No project')}</span>
           ${c.source ? `<span class="src">${esc(c.source)}</span>` : ''}
@@ -1080,6 +1090,21 @@ const noteFor = (status, step) => (status === 'fixed' ? step.fixNote || step.not
 async function undo() {
   const step = undoStack.pop();
   if (!step) return toast('Nothing to undo');
+  if (step.type === 'restore') {
+    try {
+      const { restored } = await api('POST', '/api/comments/restore', { ids: step.ids });
+      redoStack.push({ ...step, ids: restored });
+      await load();
+      return toast(t('Undo: {k} back where they were', { k: restored.length === 1 ? nameOf(restored[0]) : countOf(restored.length) }));
+    } catch (e) { undoStack.push(step); return toast(e.message); }
+  }
+  if (step.type === 'bulk') {
+    const r = await bulkRun(step.items);
+    if (!r) return undoStack.push(step);
+    if (r.inverse.length) redoStack.push({ type: 'bulk', items: r.inverse });
+    await load();
+    return toast(t('Undo: {k} back where they were', { k: countOf(r.out.done.length) }));
+  }
   if (step.type === 'edit') {
     try {
       const out = await api('PATCH', `/api/comments/${step.id}`, step.before);
@@ -1105,6 +1130,20 @@ async function undo() {
 async function redo() {
   const step = redoStack.pop();
   if (!step) return toast('Nothing to redo');
+  if (step.type === 'restore') {
+    const r = await bulkRun(step.ids.map((id) => ({ id, action: 'delete' })));
+    if (!r) return redoStack.push(step);
+    undoStack.push({ ...step, ids: r.out.done.map((d) => d.id) });
+    await load();
+    return toast(t('Redo: {k}', { k: countOf(r.out.done.length) }));
+  }
+  if (step.type === 'bulk') {
+    const r = await bulkRun(step.items);
+    if (!r) return redoStack.push(step);
+    if (r.inverse.length) undoStack.push({ type: 'bulk', items: r.inverse });
+    await load();
+    return toast(t('Redo: {k}', { k: countOf(r.out.done.length) }));
+  }
   if (step.type === 'edit') {
     try {
       const out = await api('PATCH', `/api/comments/${step.id}`, step.after);
@@ -1143,6 +1182,8 @@ window.gcUndo = (redoing) => {
 };
 
 $('#items').addEventListener('mousedown', (ev) => {
+  // ⌘/⇧-click picks cards: don't start a text selection
+  if ((ev.metaKey || ev.ctrlKey || ev.shiftKey) && ev.target.closest('.item') && !ev.target.closest('a, input, textarea, select')) ev.preventDefault();
   if (ev.target.closest('.monkey, .pile')) ev.preventDefault();   // no text selection or focus box on quick clicks
 });
 
@@ -1156,6 +1197,13 @@ $('#items').addEventListener('click', async (ev) => {
   if (!li) return;
   const id = Number(li.dataset.id);
   if (await editClick(ev, id)) return;
+  if (ev.target.closest('[data-pick]')) { ev.preventDefault(); return togglePick(id, ev.shiftKey); }
+  // ⌘-click (or ⇧-click, or any click while selecting) on the card itself picks it
+  if ((ev.metaKey || ev.ctrlKey || ev.shiftKey || picking()) && !ev.target.closest('a, button, input, textarea, select, label, form, [data-act], .shots')) {
+    if (!picking() && ev.shiftKey && !(ev.metaKey || ev.ctrlKey)) return;   // a plain ⇧-click outside selecting does nothing new
+    if (ev.detail > 1) return;
+    return togglePick(id, ev.shiftKey);
+  }
   if (ev.target.closest('[data-act="edit"]')) return openEdit(id);
   const detach = ev.target.closest('[data-detach]')?.dataset.detach;
   if (detach) {
@@ -1207,9 +1255,15 @@ $('#items').addEventListener('click', async (ev) => {
     return;
   }
   if (act === 'delete') {
-    if (state.ask.delete && !confirm(t('Delete {name}? This can\'t be undone.', { name: t(nameOf(id)) }))) return;
+    if (state.ask.delete && !confirm(t('Delete {name}? ⌘Z brings it back.', { name: t(nameOf(id)) }))) return;
     li.classList.add('leaving');
-    await api('DELETE', `/api/comments/${id}`).catch((e) => toast(e.message));
+    const name = nameOf(id);
+    try {
+      await api('DELETE', `/api/comments/${id}`);
+      undoStack.push({ type: 'restore', ids: [id] });
+      redoStack.length = 0;
+      toast(t('Deleted {k} · ⌘Z to undo', { k: name }));
+    } catch (e) { toast(e.message); }
     return load();
   }
   if (act || ev.target.closest('a, input, form, button')) return;
@@ -1230,6 +1284,8 @@ $('#items').addEventListener('submit', async (ev) => {
   if (form.classList.contains('ask')) {
     const id = Number(form.id.slice(4));
     const input = form.querySelector('input:not([type=file])');
+    const letGo = form.dataset.kind === 'fix' && !!ev.submitter?.hasAttribute('data-let-go');
+    if (letGo) return fixAndLetGo(id, value, input);
     if (form.dataset.kind === 'fix' && !value) {
       // a fix needs a note, so whoever checks it knows what to look at
       input.classList.remove('invalid');
@@ -1258,6 +1314,26 @@ $('#items').addEventListener('submit', async (ev) => {
     load();
   }
 });
+
+/** Fixed and let go in one step: you made the change and checked it yourself, so it skips "To look at". */
+async function fixAndLetGo(id, value, input) {
+  input.blur();
+  const files = state.askFiles.slice();
+  state.askFiles = [];
+  const note = value || t('Fixed');
+  // move this board's copy first, so the live "it was fixed" echo isn't shown as someone else's move
+  moveLocally(id, 'fixed', note);
+  try {
+    await api('POST', `/api/comments/${id}/status`, { status: 'fixed', note });
+  } catch (e) { state.askFiles = files; load(); return toast(e.message); }
+  state.asking = null;
+  if (files.length) {
+    await uploadFiles(id, files);
+    files.forEach((f) => f.url && URL.revokeObjectURL(f.url));
+  }
+  await load();
+  await changeStatus(id, 'done');
+}
 
 $('#items').addEventListener('change', (ev) => {
   if (ev.target.matches('[data-edit-file]')) { addEditFiles(ev.target.files); ev.target.value = ''; return; }
@@ -1706,6 +1782,7 @@ document.addEventListener('keydown', (ev) => {
   const tab = { 1: 'open', 2: 'fixed', 3: 'done' }[ev.key];
   if (tab) return $(`#states [data-status="${tab}"]`).click();
   if (ev.key === '/') { ev.preventDefault(); return openSearch(); }
+  if (ev.key === 'Escape' && picking()) return clearPicks();
   if (ev.key === 'Escape') {
     if (state.focusId) { state.focusId = null; applyFocus(false); }
     return clearSearch();
@@ -1720,6 +1797,7 @@ document.addEventListener('keydown', (ev) => {
   }
   const c = state.focusId && state.comments.find((x) => x.id === state.focusId);
   if (!c || !$(`#items .item[data-id="${c.id}"]`)) return;
+  if (ev.key === 'x') { ev.preventDefault(); return togglePick(c.id, ev.shiftKey); }
   if (ev.key === 'a') {
     if (c.status === 'fixed') changeStatus(c.id, 'done');
     else toast(c.status === 'open' ? 'Only cards to look at can be let go' : 'Already let go');
@@ -1741,6 +1819,204 @@ document.addEventListener('keydown', (ev) => {
     if (state.expanded.has(c.id)) { state.expanded.delete(c.id); render(); }
     else loadDetail(c.id).then(() => { state.expanded.add(c.id); render(); });
   }
+});
+
+// ---------- several cards at once: pick them, then one change for all ----------
+const picking = () => state.selMode || state.sel.size > 0;
+const countOf = (n) => t(n === 1 ? '1 comment' : '{n} comments', { n });
+
+function togglePick(id, range) {
+  const order = [...document.querySelectorAll('#items .item[data-id]')].map((el) => Number(el.dataset.id));
+  const a = order.indexOf(state.selAnchor);
+  const b = order.indexOf(id);
+  if (range && a >= 0 && b >= 0) {
+    for (const k of order.slice(Math.min(a, b), Math.max(a, b) + 1)) state.sel.add(k);
+  } else if (state.sel.has(id)) state.sel.delete(id);
+  else state.sel.add(id);
+  state.selAnchor = id;
+  if (!state.sel.size) state.bulk = null;
+  render();
+}
+function clearPicks() {
+  state.sel.clear();
+  state.selMode = false;
+  state.selAnchor = null;
+  state.bulk = null;
+  render();
+}
+/** Which picked cards each action fits: a change runs only on those, the others stay put. */
+function fits(picked) {
+  return {
+    fix: picked.filter((c) => c.status === 'open'),
+    done: picked.filter((c) => c.status === 'fixed'),
+    reopen: picked.filter((c) => c.status !== 'open'),
+  };
+}
+
+function renderBar() {
+  const bar = $('#bulkbar');
+  document.body.classList.toggle('picking', picking());
+  $('#select-btn')?.setAttribute('aria-pressed', String(picking()));
+  if (!picking()) { bar.hidden = true; bar.innerHTML = renderBar.last = ''; return; }
+  const picked = state.comments.filter((c) => state.sel.has(c.id));
+  const n = picked.length;
+  const f = fits(picked);
+  if (!n && state.bulk) state.bulk = null;
+  const count = (list) => (list.length < n ? `<b class="bulk-k">${list.length}</b>` : '');
+  const cancel = '<button type="button" class="act icon" data-bulk="cancel" title="Cancel">✕</button>';
+  let html;
+  if (state.bulk === 'move') {
+    const here = picked.every((c) => c.project_id === picked[0].project_id) ? picked[0].project_id || '' : null;
+    const options = '<option value="">No project</option>' + state.projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+    html = `<form class="bulk-form" data-bulk-form="move"><span class="bulk-n">Move to</span>
+      <select id="bulk-project" aria-label="Project" data-here="${esc(here ?? '')}">${options}</select>
+      <button class="act approve">Move</button>${cancel}</form>`;
+  } else if (state.bulk === 'fix') {
+    html = `<form class="bulk-form" data-bulk-form="fix" novalidate>
+      <input id="bulk-note" placeholder="What did you change?" autocomplete="off">
+      <button class="act">Fixed</button><button class="act approve" data-let-go title="Mark them fixed and let them go in one step (note optional)">Fixed &amp; let go</button>${cancel}</form>`;
+  } else if (state.bulk === 'reopen') {
+    html = `<form class="bulk-form" data-bulk-form="reopen" novalidate>
+      <input id="bulk-note" placeholder="What’s still wrong? (optional)" autocomplete="off">
+      <button class="act">Bring back</button>${cancel}</form>`;
+  } else if (state.bulk === 'delete') {
+    html = `<form class="bulk-form" data-bulk-form="delete"><span class="bulk-n">${esc(t('Delete {n}? ⌘Z brings them back.', { n }))}</span>
+      <button class="act danger">Delete</button>${cancel}</form>`;
+  } else {
+    html = `<span class="bulk-n">${n ? esc(t('{n} selected', { n })) : 'Click cards to select them'}</span>
+      ${n ? `<button class="act" data-bulk="move">Move to…</button>` : ''}
+      ${f.fix.length ? `<button class="act" data-bulk="fix">Mark fixed${count(f.fix)}</button>` : ''}
+      ${f.done.length ? `<button class="act" data-bulk="done">Let them go${count(f.done)}</button>` : ''}
+      ${f.reopen.length ? `<button class="act" data-bulk="reopen">Bring back${count(f.reopen)}</button>` : ''}
+      ${n ? `<button class="act icon" data-bulk="copy" title="Copy for an agent">${icons.copy}</button>
+      <button class="act icon danger" data-bulk="delete" title="Delete">${icons.trash}</button>` : ''}
+      <button type="button" class="act icon" data-bulk="clear" title="Stop selecting (esc)">✕</button>`;
+  }
+  if (html === renderBar.last) return;
+  const typed = $('#bulk-note')?.value;
+  bar.innerHTML = renderBar.last = html;
+  bar.hidden = false;
+  if (typed && $('#bulk-note')) $('#bulk-note').value = typed;
+  if (state.bulk === 'move') {
+    const sel = $('#bulk-project');
+    if (sel.dataset.here) sel.value = sel.dataset.here;
+    sel.focus();
+  }
+  $('#bulk-note')?.focus();
+}
+
+/** Send a batch; → { out, inverse } (the items that put every changed card back), or null when it failed. */
+async function bulkRun(items) {
+  const before = new Map(state.comments.map((c) => [c.id, c]));
+  let out;
+  try { out = await api('POST', '/api/comments/bulk', { items }); } catch (e) { toast(e.message); return null; }
+  const inverse = [];
+  for (const d of out.done) {
+    const c = before.get(d.id);
+    const x = items.find((i) => Number(i.id) === d.id);
+    if (!c || !x || x.action === 'delete') continue;
+    const id = d.newId ?? d.id;
+    if (x.action === 'move') inverse.push({ id, action: 'move', project: c.project_id || null });
+    else inverse.push({ id, action: 'status', status: c.status, note: c.status === 'fixed' ? c.fix_note || 'Restored with undo' : undefined });
+  }
+  return { out, inverse };
+}
+
+/** Run a change on the picked cards, say what happened, keep one ⌘Z for all of it. */
+async function bulkAct(items, message) {
+  if (!items.length) return;
+  $('#bulkbar').classList.add('busy');
+  const r = await bulkRun(items);
+  $('#bulkbar').classList.remove('busy');
+  if (!r) return;
+  const { out, inverse } = r;
+  const deleted = items[0].action === 'delete' ? out.done.map((d) => d.id) : [];
+  if (inverse.length || deleted.length) {
+    undoStack.push(deleted.length ? { type: 'restore', ids: deleted } : { type: 'bulk', items: inverse });
+    redoStack.length = 0;
+    if (undoStack.length > 50) undoStack.shift();
+  }
+
+  const k = out.done.length === 1 ? nameOf(out.done[0].id) : countOf(out.done.length);
+  const skipped = out.skipped.length ? t(' · {n} skipped: {why}', { n: out.skipped.length, why: out.skipped[0].why }) : '';
+  state.sel.clear();
+  state.selMode = false;
+  state.bulk = null;
+  await load();
+  toast(out.done.length ? t(message, { k }) + skipped : t('Nothing changed') + skipped);
+}
+
+$('#select-btn').addEventListener('click', () => {
+  if (picking()) return clearPicks();
+  state.selMode = true;
+  render();
+});
+
+$('#bulkbar').addEventListener('click', async (ev) => {
+  const act = ev.target.closest('[data-bulk]')?.dataset.bulk;
+  if (!act) return;
+  ev.preventDefault();
+  const picked = state.comments.filter((c) => state.sel.has(c.id));
+  if (act === 'clear') return clearPicks();
+  if (act === 'cancel') { state.bulk = null; return render(); }
+  if (act === 'done') return bulkAct(fits(picked).done.map((c) => ({ id: c.id, action: 'status', status: 'done' })), 'Let go of {k}');
+  if (act === 'copy') {
+    const text = [`GoodComments: ${picked.length} comments. When one is fixed, run: gc fix <id> "what you changed"  (or MCP tool mark_fixed)`,
+      ...picked.map((c) => `- ${c.id} (${c.project_id || 'no project'}): ${c.body}${c.location ? `\n  Where: ${c.location}` : ''}`)].join('\n');
+    return navigator.clipboard.writeText(text).then(() => toast(t('Copied {k} for an agent', { k: countOf(picked.length) })), () => toast('Copy failed'));
+  }
+  if (act === 'delete' && !state.ask.delete) return bulkAct(picked.map((c) => ({ id: c.id, action: 'delete' })), 'Deleted {k} · ⌘Z to undo');
+  state.bulk = act;
+  render();
+});
+
+$('#bulkbar').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const form = ev.target;
+  const kind = form.dataset.bulkForm;
+  const picked = state.comments.filter((c) => state.sel.has(c.id));
+  const f = fits(picked);
+  const input = $('#bulk-note');
+  const note = input?.value.trim() || '';
+  if (kind === 'move') {
+    const sel = $('#bulk-project');
+    const project = sel.value || null;
+    const p = state.projects.find((x) => x.id === project);
+    const items = picked.filter((c) => (c.project_id || null) !== project).map((c) => ({ id: c.id, action: 'move', project }));
+    if (!items.length) { state.bulk = null; render(); return toast('They’re already there'); }
+    return bulkAct(items, p ? `Moved {k} to ${p.name.replace(/[{}]/g, '')}` : 'Moved {k} out of their project');
+  }
+  if (kind === 'fix') {
+    const letGo = !!ev.submitter?.hasAttribute('data-let-go');
+    if (!letGo && !note) {
+      input.classList.remove('invalid');
+      void input.offsetWidth;
+      input.classList.add('invalid');
+      input.placeholder = t('Add a short note on what changed');
+      return input.focus();
+    }
+    return bulkAct(f.fix.map((c) => ({ id: c.id, action: 'status', status: 'fixed', note: note || t('Fixed'), letGo })), letGo ? 'Fixed and let go of {k}' : 'Marked {k} fixed');
+  }
+  if (kind === 'reopen') return bulkAct(f.reopen.map((c) => ({ id: c.id, action: 'status', status: 'open', note: note || undefined })), 'Brought back {k}');
+  if (kind === 'delete') return bulkAct(picked.map((c) => ({ id: c.id, action: 'delete' })), 'Deleted {k} · ⌘Z to undo');
+});
+
+// ⌘A selects every card on the board (the ones a search shows)
+document.addEventListener('keydown', (ev) => {
+  if (!(ev.metaKey || ev.ctrlKey) || ev.altKey || ev.shiftKey || ev.key.toLowerCase() !== 'a') return;
+  if (isEditable(document.activeElement) || drawing() || dlg.open || settingsDlg.open) return;
+  const ids = [...document.querySelectorAll('#items .item[data-id]')].map((el) => Number(el.dataset.id));
+  if (!ids.length) return;
+  ev.preventDefault();
+  ids.forEach((id) => state.sel.add(id));
+  render();
+});
+// Esc in the bar's form closes the form, not the selection
+$('#bulkbar').addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape' || !state.bulk) return;
+  ev.stopPropagation();
+  state.bulk = null;
+  render();
 });
 
 // ---------- live ----------

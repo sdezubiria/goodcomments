@@ -93,6 +93,13 @@ route('POST', '/api/comments', async (req) => {
   broadcast('change', { id: c.id, status: c.status });
   return created(c);
 });
+// The board's multi-select: one request for many comments, one live update.
+route('POST', '/api/comments/bulk', async (req) => {
+  const body = await readJson(req);
+  const out = await store.bulk(store.bulkItems(body), actorOf(req, body));
+  broadcast('change', { bulk: true });
+  return out;
+});
 route('GET', '/api/comments/(\\d+)', (req, url, [id]) => store.getComment(id));
 route('PATCH', '/api/comments/(\\d+)', async (req, url, [id]) => {
   const body = await readJson(req);
@@ -112,7 +119,14 @@ route('POST', '/api/comments/(\\d+)/notes', async (req, url, [id]) => {
   broadcast('change', { id: c.id });
   return c;
 });
-route('DELETE', '/api/comments/(\\d+)', async (req, url, [id]) => { await store.deleteComment(id); broadcast('change', { id: Number(id) }); return NO_CONTENT; });
+// Deleting keeps the comment restorable for 30 days (POST /api/comments/restore), then it's removed for good.
+route('DELETE', '/api/comments/(\\d+)', async (req, url, [id]) => { await store.deleteComment(id, actorOf(req, {})); broadcast('change', { id: Number(id) }); return NO_CONTENT; });
+route('POST', '/api/comments/restore', async (req) => {
+  const body = await readJson(req);
+  const restored = await store.restoreDeleted({ ids: body.ids, actor: actorOf(req, body) });
+  broadcast('change', { restored: true });
+  return { restored };
+});
 
 // ---------- local-only actions: open a file in your editor, ask Claude Code to fix a comment ----------
 // Only on a localhost server, from this machine, with an x-goodcomments header that other sites can't send.
@@ -273,8 +287,16 @@ async function forgetOldFiles() {
 }
 setInterval(() => autoClean(), 60 * 60 * 1000).unref();
 setInterval(() => forgetOldFiles(), 10 * 60 * 1000).unref();   // every 10 minutes: the shortest setting is an hour
+// Deleted comments can be brought back for 30 days; after that they're removed for good (checked every 6 hours).
+async function purgeDeleted() {
+  try {
+    const n = await store.purgeDeleted();
+    if (n) { await store.compact(); console.log(`GoodComments: removed ${n} comment(s) deleted more than ${store.DELETED_DAYS} days ago`); }
+  } catch (err) { console.error('removing old deleted comments failed:', err.message); }
+}
+setInterval(() => purgeDeleted(), 6 * 60 * 60 * 1000).unref();
 
 server.listen(PORT, HOST, () => {
-  autoClean().then(forgetOldFiles);
+  autoClean().then(forgetOldFiles).then(purgeDeleted);
   console.log(`GoodComments running at http://${HOST}:${PORT}  (${store.DB_PATH})`);
 });

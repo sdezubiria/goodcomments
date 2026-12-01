@@ -58,4 +58,4 @@ If you were started by the board's **Ask Claude** button, your task names the co
 
 Send `content-type: application/json` and an `x-actor` header with your name. `gc` and the MCP server do this for you.
 
-The owner's tools — approving (`gc done`), reopening, cleaning the pile (`gc clean`, `POST /api/pile/clean`), restoring and `PATCH /api/settings` — aren't for agents.
+The owner's tools — approving (`gc done`), reopening, cleaning the pile (`gc clean`, `POST /api/pile/clean`), restoring, changing several comments at once (`POST /api/comments/bulk`), bringing deleted comments back (`POST /api/comments/restore`) and `PATCH /api/settings` — aren't for agents. Deleting is soft: a deleted comment can be brought back for 30 days, then it's removed for good.

@@ -880,3 +880,47 @@ dialog#lightbox::backdrop { background: rgba(20, 14, 9, .82); }
 .lb-bar { position: fixed; bottom: 12px; left: 16px; right: 16px; display: flex; gap: 12px; justify-content: center; align-items: center; font-size: 12px; color: rgba(255,255,255,.85); }
 #lb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%; }
 .lb-bar a { color: #fff; }
+
+/* ---------- several cards at once: a round check on each card, a bar at the bottom of the column ---------- */
+.sheet .pick {
+  position: absolute; top: 8px; right: 8px; z-index: 1; width: 18px; height: 18px; padding: 0;
+  display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--hair-2);
+  background: var(--sheet); color: transparent; opacity: 0; cursor: pointer; transition: opacity .15s, background .15s;
+}
+.sheet .pick svg { width: 11px; height: 11px; }
+.sheet .meta { padding-right: 22px; }
+.item:hover .pick, .picking .pick, .pick:focus-visible { opacity: 1; }
+.pick:hover { border-color: var(--ink-3); }
+.item.picked .pick { background: var(--ink); border-color: var(--ink); color: var(--bg); opacity: 1; }
+.item.picked .sheet { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink), var(--shadow-up); }
+.picking .item .sheet { cursor: pointer; user-select: none; }
+.picking .line { padding-bottom: 110px; }
+.picking .toast { bottom: 84px; }
+.brand-btn[aria-pressed="true"] { color: var(--bg); background: var(--ink); }
+
+.bulkbar {
+  position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 6;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 8px 8px 12px;
+  border-radius: 14px; background: var(--ink); color: var(--bg); box-shadow: var(--shadow-up);
+  animation: bar-in .22s cubic-bezier(.2, .9, .3, 1) both;
+}
+.bulkbar[hidden] { display: none; }
+@keyframes bar-in { from { opacity: 0; transform: translateY(8px); } }
+.bulkbar.busy { opacity: .7; pointer-events: none; }
+.bulkbar .bulk-n { font-size: 12.5px; font-weight: 600; margin-right: auto; }
+.bulkbar .act { background: transparent; border-color: color-mix(in srgb, var(--bg) 28%, transparent); color: var(--bg); }
+.bulkbar .act:hover { background: color-mix(in srgb, var(--bg) 14%, transparent); color: var(--bg); }
+.bulkbar .act.icon { padding: 4px 6px; }
+.bulkbar .act.icon svg { width: 13px; height: 13px; }
+.bulkbar .act.approve { background: var(--bg); border-color: var(--bg); color: var(--ink); }
+.bulkbar .act.approve:hover { background: var(--bg); color: var(--ink); opacity: .88; }
+.bulkbar .act.danger { color: var(--open); }
+.bulkbar .bulk-k { margin-left: 5px; padding: 0 5px; border-radius: 6px; font-size: 11px; background: color-mix(in srgb, var(--bg) 18%, transparent); }
+.bulkbar .bulk-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 100%; min-width: 0; }
+.bulkbar input, .bulkbar select {
+  flex: 1 1 140px; min-width: 0; border-radius: 8px; padding: 5px 8px; font-size: 12px; outline: none;
+  border: 1px solid color-mix(in srgb, var(--bg) 30%, transparent); background: color-mix(in srgb, var(--bg) 10%, transparent); color: var(--bg);
+}
+.bulkbar select option, .bulkbar select optgroup { color: var(--ink); background: var(--sheet); }
+.bulkbar input::placeholder { color: color-mix(in srgb, var(--bg) 60%, transparent); }
+.bulkbar input:focus, .bulkbar select:focus { border-color: var(--bg); }

@@ -65,7 +65,7 @@ const ES = {
   'Clean the pile: archive the done comments (⌘Z to undo)': 'Limpiar la pila: archiva los comentarios hechos (⌘Z para deshacer)', 'Sweep the pile': 'Barrer la pila',
   'Hide them': 'Ocultarlos', 'Remove': 'Quitar', 'Monkey': 'Mono', 'Double-click to edit': 'Doble clic para editar',
   'The Claude app isn’t installed: click to see how': 'La app de Claude no está instalada: haz clic para ver cómo', 'New session': 'Nueva sesión', 'Ask Claude': 'Pedir a Claude',
-  'Mark fixed': 'Marcar arreglado', 'Let it go': 'Soltar', 'Not yet': 'Todavía no', 'Bring back': 'Traer de vuelta', 'Send it back': 'Devolver', 'What’s on your mind?': '¿Qué tienes en la cabeza?', 'Fixed': 'Arreglado', 'Every fix and reopen, oldest first': 'Cada arreglo y reapertura, del más antiguo al más nuevo',
+  'Mark fixed': 'Marcar arreglado', 'Let it go': 'Soltar', 'Not yet': 'Todavía no', 'Bring back': 'Traer de vuelta', 'Send it back': 'Devolver', 'What’s on your mind?': '¿Qué tienes en la cabeza?', 'Fixed': 'Arreglado', 'Fixed & let go': 'Arreglado y soltado', 'Mark it fixed and let it go in one step (note optional)': 'Márcalo arreglado y suéltalo de una vez (la nota es opcional)', 'Every fix and reopen, oldest first': 'Cada arreglo y reapertura, del más antiguo al más nuevo',
   'What did you change?': '¿Qué cambiaste?', 'What’s still wrong?': '¿Qué sigue mal?', 'Attach screenshots (or paste ⌘V / drop them here)': 'Adjuntar capturas (o pega con ⌘V / suéltalas aquí)',
   'Click to draw on it': 'Haz clic para dibujar en ella', 'Paste or drop screenshots here': 'Pega o suelta capturas aquí', 'Add a note…': 'Agrega una nota…', 'Note': 'Nota',
   'Edit: text, project, where, attachments (e)': 'Editar: texto, proyecto, dónde, adjuntos (e)', 'Copy for an agent': 'Copiar para un agente',
@@ -90,12 +90,23 @@ const ES = {
   'Pen': 'Lápiz', 'Arrow': 'Flecha', 'Box': 'Recuadro', 'Highlighter': 'Resaltador', 'Text': 'Texto', 'Color': 'Color', 'Undo (⌘Z)': 'Deshacer (⌘Z)', 'Undo': 'Deshacer',
   'Attach': 'Adjuntar', 'Draw on it, then Attach · Esc cancels · ⌘Z undoes': 'Dibuja y luego Adjuntar · Esc cancela · ⌘Z deshace', 'Type, then Enter': 'Escribe y luego Enter',
   'Draw on the screenshot': 'Dibuja en la captura',
+  // several cards at once
+  'Select several cards (⌘-click, ⇧-click)': 'Seleccionar varias tarjetas (⌘-clic, ⇧-clic)', 'Select (⌘-click)': 'Seleccionar (⌘-clic)', 'Unselect': 'Quitar de la selección',
+  'Click cards to select them': 'Haz clic en las tarjetas para seleccionarlas', 'Selected cards': 'Tarjetas seleccionadas',
+  'Move to…': 'Mover a…', 'Move to': 'Mover a', 'Move': 'Mover', 'Let them go': 'Soltarlas', 'Stop selecting (esc)': 'Dejar de seleccionar (esc)',
+ 
+  'Mark them fixed and let them go in one step (note optional)': 'Márcalas arregladas y suéltalas de una vez (la nota es opcional)',
+  'What’s still wrong? (optional)': '¿Qué sigue mal? (opcional)', 'Delete {n}? ⌘Z brings them back.': '¿Borrar {n}? ⌘Z las trae de vuelta.', 'Deleted {k} · ⌘Z to undo': 'Borraste {k} · ⌘Z para deshacer',
+  '1 comment': '1 comentario', '{n} comments': '{n} comentarios', 'Nothing changed': 'Nada cambió', 'They’re already there': 'Ya están ahí',
+  'Let go of {k}': 'Soltaste {k}', 'Marked {k} fixed': 'Marcaste {k} como arreglado', 'Fixed and let go of {k}': 'Arreglaste y soltaste {k}', 'Brought back {k}': 'Trajiste de vuelta {k}',
+  'Moved {k} out of their project': 'Sacaste {k} de su proyecto', 'Copied {k} for an agent': 'Copiaste {k} para un agente',
+  ' · {n} skipped: {why}': ' · {n} sin cambiar: {why}', 'Undo: {k} back where they were': 'Deshecho: {k} de vuelta donde estaban', 'Redo: {k}': 'Rehecho: {k}',
 };
 
 // the tabs say what's in them; the same word on a card is an action
 const CONTEXT = [['#states', { 'On your mind': 'En tu cabeza', 'To look at': 'Por mirar', 'Let go': 'Soltados' }]];
 
-const EVENTS = { created: 'creado', fixed: 'arreglado', reopened: 'reabierto', done: 'aprobado', note: 'nota', attached: 'adjunto', edited: 'editado', archived: 'archivado', restored: 'restaurado' };
+const EVENTS = { created: 'creado', fixed: 'arreglado', reopened: 'reabierto', done: 'aprobado', note: 'nota', attached: 'adjunto', edited: 'editado', archived: 'archivado', restored: 'restaurado', deleted: 'borrado', undeleted: 'recuperado' };
 const LABELS = { 'On your mind': 'En tu cabeza', 'To look at': 'Por mirar', 'Let go': 'Soltados' };
 const who = (s) => (s === 'you' ? 'ti' : s);
 const thing = (s) => ES[s] || s;   // "That comment", "no project"
@@ -138,6 +149,8 @@ const PATTERNS = [
   [/^(\d+) files? added to a new comment$/, (m, n) => `${plural(n, 'archivo agregado', 'archivos agregados')} a un comentario nuevo`],
   [/^Can't read (.+)$/, (m, f) => `No se puede leer ${f === 'that file' ? 'ese archivo' : f}`],
   [/^(Pen|Arrow|Box|Highlighter|Text) \((\w)\)$/, (m, n, k) => `${ES[n]} (${k})`],
+  [/^Moved (.+) to (.+)$/, (m, k, p) => `Moviste ${k} a ${p}`],
+  [/^(\d+) selected$/, (m, n) => `${n} ${n === '1' ? 'seleccionado' : 'seleccionados'}`],
   [/^Color (#\w+)$/, (m, c) => `Color ${c}`],
 ];
 
@@ -161,7 +174,7 @@ const DIALOGS = {
   'Open a new Claude Code session for {name}?\n\nIt opens in the Claude app, in {where}, with the comment as its task: send it, then watch and steer it. It moves the card to To look at when it’s done.':
     '¿Abrir una sesión nueva de Claude Code para {name}?\n\nSe abre en la app de Claude, en {where}, con el comentario como tarea: envíala y luego síguela y guíala. Pasa la tarjeta a Por mirar cuando termine.',
   'Remove this attachment?': '¿Quitar este adjunto?',
-  'Delete {name}? This can\'t be undone.': '¿Borrar {name}? No se puede deshacer.',
+  'Delete {name}? ⌘Z brings it back.': '¿Borrar {name}? ⌘Z lo trae de vuelta.',
   'Delete project “{name}”? Its comments stay, without a project.': '¿Borrar el proyecto “{name}”? Sus comentarios se quedan, sin proyecto.',
   'This deletes {n} screenshots right away, {rule}.\n\nThey can’t be brought back.': 'Esto borra {n} capturas ahora mismo, {rule}.\n\nNo se pueden recuperar.',
   'This deletes {n} screenshot right away, {rule}.\n\nThey can’t be brought back.': 'Esto borra {n} captura ahora mismo, {rule}.\n\nNo se puede recuperar.',
