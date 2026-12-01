@@ -824,10 +824,12 @@ form.edit textarea.invalid { animation: nope .32s cubic-bezier(.36, .07, .19, .9
 /* a new comment: the twig grows out, the monkey climbs on, the card appears like ink soaking into paper */
 [data-skin="trunk"] .item.fresh .peg::before { animation: twig-out .4s ease-out var(--in) both; }
 [data-skin="trunk"] .item.fresh .monkey { animation: climb-on .7s cubic-bezier(.25, .9, .35, 1) calc(var(--in) + .3s) both; }
-[data-skin="trunk"] .item.fresh .sheet { animation: ink-in .9s ease-out calc(var(--in) + .55s) both; }
+/* no blur and no fill afterwards: if the window is hidden or the animation stalls (WebKit pauses it), a blurred
+   frame stayed on screen and the card looked out of focus. Opacity and a nudge only, and nothing kept once it ends. */
+[data-skin="trunk"] .item.fresh .sheet { animation: ink-in .9s ease-out calc(var(--in) + .55s) backwards; }
 @keyframes twig-out { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
 @keyframes climb-on { 0% { opacity: 0; transform: translateY(-12px); } 100% { opacity: 1; transform: none; } }
-@keyframes ink-in { 0% { opacity: 0; filter: blur(3px); transform: translateY(-4px); } 60% { opacity: 1; } 100% { opacity: 1; filter: none; transform: none; } }
+@keyframes ink-in { 0% { opacity: 0; transform: translateY(-4px); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 /* moving to "to look at": it drops and settles, no bounce */
 [data-skin="trunk"] .arrived-fixed, [data-skin="trunk"] .arrived-open { animation: settle-down 1.2s cubic-bezier(.2, .8, .25, 1) both; }
 @keyframes settle-down { 0% { transform: translateY(-60px); opacity: .4; } 70% { transform: translateY(2px); opacity: 1; } 100% { transform: none; } }
