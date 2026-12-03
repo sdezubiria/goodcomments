@@ -152,8 +152,9 @@ async function startServer(name) {
   const port = await freePort();
   const home = join(TMP, name);
   mkdirSync(home, { recursive: true });
-  const env = { ...process.env, HOME: home, PORT: String(port), GOODCOMMENTS_DB: join(home, 'gc.db'), GOODCOMMENTS_HOST: '127.0.0.1' };
+  const env = { ...process.env, HOME: home, GOODCOMMENTS_DB: join(home, 'gc.db') };
   for (const k of Object.keys(env)) if (/^(GOODCOMMENTS_(TOKEN|URL|INBOX_KEY|LIBSQL_URL|LIBSQL_TOKEN|EDITOR|PORT)|SUPABASE_)/.test(k)) delete env[k];
+  env.GOODCOMMENTS_PORT = String(port);   // the server reads GOODCOMMENTS_PORT (default 4477, the real board)
   const proc = spawn(process.execPath, [join(ROOT, 'server/index.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   children.push(proc);
   let out = '';
