@@ -142,12 +142,15 @@ export function clearBananas() {
   // (the 'sweeping' class goes away on the next render, together with the archived heads)
 }
 
+/** The banana, drawn in ink like the monkeys. */
+export const BANANA = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.4 L7.4 2 C7.6 7.5 10.8 12.4 17 14.2 C18 14.6 17.8 16.4 16.6 16.6 C8.4 17.6 3.4 11.4 5 2.4 Z" fill="var(--banana, #ecc85a)" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+
 /** A banana lands on the pile at this screen x. */
 export function addBanana(clientX) {
   if (!heap) return;
   const el = document.createElement('span');
   el.className = 'banana';
-  el.textContent = '🍌';
+  el.innerHTML = BANANA;
   el.dataset.key = `b${bananaCount++}`;
   el.style.setProperty('--r', `${Math.random() * 80 - 40}deg`);
   heap.appendChild(el);

@@ -27,7 +27,7 @@ export function rememberLanguage(value) {
 // ---------- the Spanish ----------
 const ES = {
   // column
-  'Live': 'En vivo', 'Search comments (/)': 'Buscar comentarios (/)', 'Settings': 'Ajustes', 'Keep open': 'Mantener abierto',
+  'Offline': 'Sin conexión', 'Search comments (/)': 'Buscar comentarios (/)', 'Settings': 'Ajustes', 'Keep open': 'Mantener abierto',
   'Minimize (⌃⌥C)': 'Minimizar (⌃⌥C)', 'Open': 'Abrir', 'To check': 'Por revisar', 'Done': 'Hechos',
   'Search comments': 'Buscar comentarios',
   '/ search · j / k move · a approve · f fixed · r reopen · ↵ open · esc close': '/ buscar · j / k moverse · a aprobar · f arreglado · r reabrir · ↵ abrir · esc cerrar',
@@ -85,7 +85,7 @@ const ES = {
   'Ship it!': '¡Publícalo!', 'Who wrote this?': '¿Quién escribió esto?', 'Is it Friday?': '¿Ya es viernes?', 'Hang in there.': 'Aguanta.', 'Fixed? Fixed.': '¿Arreglado? Arreglado.',
   'I only work for bananas.': 'Solo trabajo por bananos.', 'Have you tried turning it off and on?': '¿Probaste apagarlo y prenderlo?', 'Works on my branch.': 'En mi rama funciona.',
   '*scratches head*': '*se rasca la cabeza*', 'Mark me fixed!': '¡Márcame arreglado!', 'FINE. Take it.': 'BUENO. Tómalo.', 'Stop it…': 'Ya basta…',
-  '🐒 Barrel of monkeys!': '🐒 ¡Barril de monos!', '🍌🍌🍌 That’s a lot of bananas.': '🍌🍌🍌 Son muchos bananos.',
+  'Barrel of monkeys!': '¡Barril de monos!', 'That’s a lot of bananas.': 'Son muchos bananos.', 'Banana?': '¿Banano?',
   // drawing
   'Pen': 'Lápiz', 'Arrow': 'Flecha', 'Box': 'Recuadro', 'Highlighter': 'Resaltador', 'Text': 'Texto', 'Color': 'Color', 'Undo (⌘Z)': 'Deshacer (⌘Z)', 'Undo': 'Deshacer',
   'Attach': 'Adjuntar', 'Draw on it, then Attach · Esc cancels · ⌘Z undoes': 'Dibuja y luego Adjuntar · Esc cancela · ⌘Z deshace', 'Type, then Enter': 'Escribe y luego Enter',

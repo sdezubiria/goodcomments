@@ -231,6 +231,9 @@
   .mini .fixnote em { display: block; font-style: normal; font-weight: 600; font-size: 12px; color: #8a7660; }
   .mini .acts { display: flex; gap: 7px; margin-top: 11px; }
   .mini .act { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 999px; border: 1.3px solid rgba(58, 42, 28, .32); font-size: 13px; font-weight: 500; color: #3a2a1c; }
+  .mini .act svg { width: 13px; height: 13px; flex: none; }
+  /* like the board: a section explains itself only while it's empty */
+  .mini .zone:has(.mcard) .zh small { display: none; }
   .mini .act.go { background: #3a2a1c; border-color: #3a2a1c; color: #fbf5ea; display: none; }
   .mini .act.no { display: none; }
   .mini .mcard.fixed .fixnote, .mini .mcard.fixed .act.go, .mini .mcard.fixed .act.no { display: inline-flex; }
@@ -241,7 +244,7 @@
   .mini .heap2 { position: absolute; left: 30px; right: 30px; bottom: 8px; height: 60px; }
   .mini .heap2 i, .mini .heap2 .nana { position: absolute; bottom: 0; width: 26px; height: 26px; color: #6e5b48; --mfill: color-mix(in srgb, var(--pc, #a3907a) 30%, #fffaf1); }
   .mini .heap2 i svg { width: 100%; height: 100%; overflow: visible; }
-  .mini .heap2 .nana { font-size: 20px; line-height: 26px; text-align: center; }
+  .mini .heap2 .nana svg { display: block; width: 20px; height: 20px; margin: 3px; overflow: visible; filter: url(#gc-wob); }
   .mini .ground2 { position: absolute; left: 0; right: 0; bottom: 6px; height: 1.5px; background: rgba(58, 42, 28, .3); }
   /* a macOS notification, and the menu bar monkey's count */
   .note { position: absolute; z-index: 6; top: 3cqw; right: 1.2cqw; width: 26cqw; display: flex; gap: .9cqw; padding: 1cqw 1.1cqw; border-radius: 1.4cqw;
@@ -432,6 +435,12 @@ npm run mac && open mac/build/GoodComments.app</pre>
     <g transform="translate(0 2)"><path class="face" d="M18.5 27 C13 25 10 29 12 33 C13.5 36 17 36 19 34.5"/><path class="face" d="M45.5 27 C51 25 54 29 52 33 C50.5 36 47 36 45 34.5"/>
     <path class="face" d="M18 30 C17 20 25 14 32 14 C40 14 47 20 46 31 C45 41 39 46 32 46 C24 46 18 40 18 30 Z"/>
     <circle class="eye" cx="27" cy="29" r="1.8"/><circle class="eye" cx="37" cy="29" r="1.8"/><path class="mouth" d="M28.5 36 Q32 40 35.5 36"/></g></svg>`;
+  // the board's own icons (web/app.js)
+  const ICON = {
+    check: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>',
+    wrench: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5a3 3 0 0 0-3.4 4L2.5 11.1a1.3 1.3 0 0 0 1.9 1.9L9 8.4a3 3 0 0 0 4-3.4l-1.8 1.8-1.7-.3-.3-1.7z"/></svg>',
+    undo: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7"/></svg>',
+  };
   const COMMENTS = [
     ['Acme', '#2f6fec', 'correo', 'Precios: el selector anual no actualiza los precios', 'Arreglé el selector en pricing.js'],
     ['Globex', '#22a55b', 'WhatsApp', 'El video de portada se traba en Safari iOS', 'Volví a codificar hero.mp4 con faststart'],
@@ -553,7 +562,7 @@ npm run mac && open mac/build/GoodComments.app</pre>
     const now = Date.now();
     pokes = pokes.filter((t) => now - t < 1500);
     pokes.push(now);
-    if (pokes.length >= 3) { pokes = []; pile.kick(null, 1.2); return say(head, '🎉 Ook ook ook!'); }
+    if (pokes.length >= 3) { pokes = []; pile.kick(null, 1.2); return say(head, 'Ook ook ook!'); }
     pile.kick(head);
     say(head, ['ook', 'zzz', 'eek', '…', 'wheee'][Math.floor(Math.random() * 5)]);
   });
@@ -640,7 +649,7 @@ npm run mac && open mac/build/GoodComments.app</pre>
     c.innerHTML = `<span class="twig"></span>${MONKEY}<div class="sheet"><div class="who"><b>Acme</b><span>${T.who}</span><span>${T.now}</span></div>
       <div class="txt">${T.comment}</div><div class="loc">${T.loc}</div>
       <div class="fixnote"><em>${T.fixBy}</em>${T.fix}</div>
-      <div class="acts"><span class="act mark">🔧 ${T.mark}</span><span class="act go">✓ ${T.go}</span><span class="act no">↶ ${T.no}</span></div></div>`;
+      <div class="acts"><span class="act mark">${ICON.wrench}${T.mark}</span><span class="act go">${ICON.check}${T.go}</span><span class="act no">${ICON.undo}${T.no}</span></div></div>`;
     return c;
   }
   async function story() {
@@ -691,7 +700,7 @@ npm run mac && open mac/build/GoodComments.app</pre>
       $m('m-heap').appendChild(head);
       head.animate([{ transform: 'translateY(-160px) rotate(0)' }, { transform: 'translateY(3px) rotate(-10deg)', offset: .8 }, { transform: 'rotate(-6deg)' }], { duration: 750, easing: 'cubic-bezier(.4, 0, .6, 1)' });
       await wait(500);
-      const nana = document.createElement('span'); nana.className = 'nana'; nana.textContent = '🍌'; nana.style.cssText = 'left:138px;bottom:41px;transform:rotate(30deg)';
+      const nana = document.createElement('span'); nana.className = 'nana'; nana.innerHTML = pile.BANANA; nana.style.cssText = 'left:138px;bottom:41px;transform:rotate(30deg)';
       $m('m-heap').appendChild(nana);
       nana.animate([{ transform: 'translateY(-170px) rotate(-120deg)' }, { transform: 'translateY(2px) rotate(40deg)', offset: .8 }, { transform: 'rotate(30deg)' }], { duration: 900, easing: 'cubic-bezier(.4, 0, .6, 1)' });
       await wait(1700);

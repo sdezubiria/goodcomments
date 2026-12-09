@@ -91,12 +91,12 @@ button { cursor: pointer; }
 .brand { display: flex; align-items: center; gap: 8px; }
 .brand h1 { font: 400 21px/1 var(--font-display); margin: 0; letter-spacing: -.005em; }
 .logo { width: 22px; height: 22px; display: block; flex: none; }
-.live { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); transition: background .3s; }
+/* empty while the board hears from the server; says "Offline" when it stops */
+.live { margin-left: auto; font-size: 11.5px; color: var(--open); white-space: nowrap; }
 .brand-btn { display: grid; place-items: center; width: 24px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ink-3); }
 .brand-btn:hover { color: var(--ink); background: var(--field); }
 .brand-btn svg { width: 14px; height: 14px; }
 dialog select { font: inherit; font-size: 12.5px; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--hair); background: var(--field); color: var(--ink); }
-.live.on { background: var(--done); box-shadow: 0 0 0 3px color-mix(in srgb, var(--done) 20%, transparent); }
 /* status segmented control */
 .states { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; background: var(--field); border: 1px solid var(--hair); border-radius: 11px; }
 .states button {
@@ -134,12 +134,10 @@ dialog select { font: inherit; font-size: 12.5px; padding: 6px 8px; border-radiu
   padding: 9px 11px; min-height: 38px; max-height: 160px; outline: none; transition: border-color .15s, box-shadow .15s;
 }
 .composer textarea:focus, .composer input:focus, .composer select:focus, dialog input:focus { border-color: color-mix(in srgb, var(--fixed) 55%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--fixed) 16%, transparent); }
-/* which project the comment being written goes to; its colour edges the text box */
+/* which project the comment being written goes to: its name, underlined in its colour like its tab above */
 .composer .target { display: none; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--ink-3); }
-.composer .target b { color: var(--ink); font-weight: 600; }
-.composer .target .swatch { width: 8px; height: 8px; border-radius: 3px; }
+.composer .target b { color: var(--ink); font-weight: 600; text-decoration: underline 2px var(--target, var(--hair-2)); text-underline-offset: 3px; }
 .composer.open .target { display: flex; }
-.composer.open textarea, .composer.open #c-project { border-left: 3px solid var(--target, var(--hair-2)); }
 .composer-row { display: none; grid-template-columns: 1fr .8fr 1fr auto auto auto; gap: 6px; }
 .attach { display: grid; place-items: center; width: 30px; padding: 0; border: 1px solid var(--hair); background: var(--field); border-radius: 9px; color: var(--ink-2); cursor: pointer; }
 .attach:hover { color: var(--ink); border-color: var(--hair-2); }
@@ -538,7 +536,8 @@ input.invalid::placeholder { color: #b5452f; opacity: .85; }
   0% { opacity: 0; scale: .6; } 12% { opacity: 1; scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: 0 -8px; }
 }
 /* bananas */
-.banana { font-size: 18px; line-height: 1; display: inline-block; transform: rotate(var(--r, 0deg)); margin: -6px -3px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.2)); }
+.banana { display: inline-block; width: 20px; height: 20px; color: var(--ink-2); transform: rotate(var(--r, 0deg)); margin: -6px -3px; }
+.banana svg { display: block; width: 100%; height: 100%; overflow: visible; filter: url(#gc-wob); }
 .banana.falling { position: fixed; z-index: 60; margin: 0; pointer-events: none; }
 /* heads on the pile hop when poked */
 .pile .heap i { cursor: pointer; }
@@ -560,7 +559,7 @@ input.invalid::placeholder { color: #b5452f; opacity: .85; }
 .pile .heap.physics > i, .pile .heap.physics > .banana {
   position: absolute; left: 0; top: 0; margin: 0; cursor: grab; touch-action: none; will-change: transform;
 }
-.pile .heap.physics > .banana { width: 20px; height: 20px; text-align: center; font-size: 18px; line-height: 20px; }
+.pile .heap.physics > .banana { width: 20px; height: 20px; }
 .pile .heap.physics.dragging, .pile .heap.physics.dragging > * { cursor: grabbing; }
 /* motion comes from the simulation now, not CSS */
 .pile .heap.physics > i.landed, .pile .heap.physics > i.hop, .pile .heap.physics > i.new { animation: none; }

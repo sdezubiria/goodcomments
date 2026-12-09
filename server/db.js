@@ -5,7 +5,7 @@ import { resolve, sep } from 'node:path';
 import { openDatabase } from './sql.js';
 
 export const STATUSES = ['open', 'fixed', 'done'];
-const PALETTE = ['#7c5cff', '#ff7a59', '#2bb3a3', '#3b82f6', '#e5487a', '#f2a93b', '#6c8a3a', '#9b6bd6'];
+const PALETTE = ['#ff7a59', '#2bb3a3', '#3b82f6', '#e5487a', '#f2a93b', '#6c8a3a'];
 export const MAX_ATTACHMENT = 8 * 1024 * 1024;
 
 const db = await openDatabase();

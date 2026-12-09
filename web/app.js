@@ -265,7 +265,7 @@ function renderBoard() {
   let i = 0;
   const zone = (key, items, inner = '', count = items.length) => `
     <li class="zone" data-zone="${key}">
-      <div class="zone-head"><span class="dot ${key}"></span><h3>${z[key][0]}</h3><b>${count}</b><span class="zone-hint">${simpleLook() && key === 'open' ? 'Write it down and it waits here for you.' : z[key][1]}</span></div>
+      <div class="zone-head"><span class="dot ${key}"></span><h3>${z[key][0]}</h3><b>${count}</b>${count || state.q ? '' : `<span class="zone-hint">${simpleLook() && key === 'open' ? 'Write it down and it waits here for you.' : z[key][1]}</span>`}</div>
       ${inner}
       <ol class="zone-items">${items.map((c) => renderItem(c, i++)).join('')}</ol>
       ${!items.length && key !== 'done' ? `<p class="zone-empty">${state.q ? 'No matches.' : key === 'open' ? 'Nothing on your mind.' : 'Nothing waiting for you.'}</p>` : ''}
@@ -315,7 +315,7 @@ function renderProjects() {
 function renderTarget() {
   const p = state.projects.find((x) => x.id === $('#c-project').value);
   $('#c-target').innerHTML = p
-    ? `New comment on <span class="swatch" style="background:${esc(p.color)}"></span><b>${esc(p.name)}</b>`
+    ? `New comment on <b>${esc(p.name)}</b>`
     : 'New comment, <b>no project</b>';
   $('#composer').style.setProperty('--target', p ? p.color : 'var(--hair-2)');
   $('#c-body').placeholder = p ? `What’s on your mind about ${p.name}?` : 'What’s on your mind?';
@@ -754,7 +754,7 @@ function fallStraight(ghost, from, to) {
 }
 
 // ---------- easter eggs: poke the monkeys ----------
-const OOK = ['Ook!', 'Eek!', 'Ook ook?', '🍌?', 'Ship it!', 'Who wrote this?', 'Is it Friday?', 'Hang in there.', 'Fixed? Fixed.',
+const OOK = ['Ook!', 'Eek!', 'Ook ook?', 'Banana?', 'Ship it!', 'Who wrote this?', 'Is it Friday?', 'Hang in there.', 'Fixed? Fixed.',
   'I only work for bananas.', 'Have you tried turning it off and on?', 'Works on my branch.', '*scratches head*', 'Mark me fixed!'];
 const TRICKS = ['swing', 'wave', 'blink', 'loop', 'surprise'];
 const pokes = new WeakMap();     // monkey → recent click times
@@ -817,7 +817,7 @@ function poke(monkey) {
 function barrelOfMonkeys() {
   const all = [...document.querySelectorAll('#items .monkey')];
   all.forEach((m, k) => setTimeout(() => trick(m, k % 2 ? 'loop' : 'wave'), k * 110));
-  toast('🐒 Barrel of monkeys!');
+  toast('Barrel of monkeys!');
 }
 
 /** The banana falls off the stick and lands on the pile (and stays there for the session). */
@@ -826,7 +826,7 @@ function dropBanana(monkey) {
   const pileEl = $('.pile .heap') || $('.pile');
   const b = document.createElement('span');
   b.className = 'banana falling';
-  b.textContent = '🍌';
+  b.innerHTML = pile.BANANA;
   Object.assign(b.style, { left: `${from.left + from.width / 2 - 10}px`, top: `${from.top + 10}px` });
   document.body.appendChild(b);
   if (!pileEl) { setTimeout(() => b.remove(), 900); return; }
@@ -839,7 +839,7 @@ function dropBanana(monkey) {
       b.remove();
       state.bananas = (state.bananas || 0) + 1;
       pile.addBanana(from.left + from.width / 2 + dx);
-      if (state.bananas === 3) toast('🍌🍌🍌 That’s a lot of bananas.');
+      if (state.bananas === 3) toast('That’s a lot of bananas.');
     });
 }
 
@@ -852,10 +852,10 @@ pile.onPoke((head) => {
   if (headPokes.length >= 3) {
     headPokes = [];
     pile.kick(null, 1.2);
-    return say(head, '🎉 Ook ook ook!');
+    return say(head, 'Ook ook ook!');
   }
   pile.kick(head);
-  say(head, head.classList.contains('banana') ? '🍌' : ['ook', 'zzz', 'eek', '…', 'wheee'][Math.floor(Math.random() * 5)]);
+  say(head, head.classList.contains('banana') ? 'Banana?' : ['ook', 'zzz', 'eek', '…', 'wheee'][Math.floor(Math.random() * 5)]);
 });
 
 // type "ook" anywhere (outside a text field): every monkey waves back
@@ -1566,7 +1566,7 @@ function openProjectDialog(p = null) {
   $('#pd-title').textContent = p ? 'Edit project' : 'New project';
   f.name.value = p?.name || '';
   f.path.value = p?.path || '';
-  f.color.value = p?.color || ['#7c5cff', '#ff7a59', '#2bb3a3', '#3b82f6', '#e5487a', '#f2a93b'][state.projects.length % 6];
+  f.color.value = p?.color || ['#ff7a59', '#2bb3a3', '#3b82f6', '#e5487a', '#f2a93b', '#6c8a3a'][state.projects.length % 6];
   $('#pd-delete').hidden = !p;
   // a folder picker on the Mac (the panel's own, or the server's for a browser on this Mac)
   $('#pd-choose').hidden = !window.webkit?.messageHandlers?.gc && !state.local;
@@ -2025,8 +2025,8 @@ let es;
 function connect() {
   es?.close();
   es = new EventSource('/api/events');
-  es.addEventListener('open', () => $('#live').classList.add('on'));
-  es.addEventListener('error', () => $('#live').classList.remove('on'));
+  es.addEventListener('open', () => { $('#live').textContent = ''; });
+  es.addEventListener('error', () => { $('#live').textContent = 'Offline'; });
   es.addEventListener('agent', (ev) => {
     try { const r = JSON.parse(ev.data); state.runs[r.id] = r; } catch { return; }
     render();
